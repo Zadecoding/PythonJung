@@ -99,6 +99,74 @@ const agentQuickPrompts = [
   "How do Python lists and tuples differ?",
 ]
 
+const pythonKeywords = new Set([
+  "and",
+  "as",
+  "assert",
+  "async",
+  "await",
+  "break",
+  "class",
+  "continue",
+  "def",
+  "del",
+  "elif",
+  "else",
+  "except",
+  "False",
+  "finally",
+  "for",
+  "from",
+  "global",
+  "if",
+  "import",
+  "in",
+  "is",
+  "lambda",
+  "None",
+  "nonlocal",
+  "not",
+  "or",
+  "pass",
+  "raise",
+  "return",
+  "True",
+  "try",
+  "while",
+  "with",
+  "yield",
+])
+
+const pythonBuiltins = new Set([
+  "abs",
+  "all",
+  "any",
+  "bool",
+  "dict",
+  "enumerate",
+  "filter",
+  "float",
+  "int",
+  "len",
+  "list",
+  "map",
+  "max",
+  "min",
+  "pow",
+  "print",
+  "range",
+  "repr",
+  "reversed",
+  "round",
+  "set",
+  "sorted",
+  "str",
+  "sum",
+  "tuple",
+  "type",
+  "zip",
+])
+
 const pythonExecutorSetup = `
 import ast
 import contextlib
@@ -159,6 +227,60 @@ function buildOutput(payload) {
   }
 
   return blocks.join("\n\n")
+}
+
+function escapeHtml(value) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+}
+
+function highlightPython(source) {
+  const tokenPattern =
+    /((?:\b(?:r|u|b|f|rb|br|rf|fr)?)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'))|(@[A-Za-z_]\w*)|(#.*$)|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)/gm
+
+  let result = ""
+  let lastIndex = 0
+
+  for (const match of source.matchAll(tokenPattern)) {
+    const token = match[0]
+    const start = match.index ?? 0
+
+    result += escapeHtml(source.slice(lastIndex, start))
+
+    let className = ""
+
+    if (match[1]) {
+      className = "token token--string"
+    } else if (match[2]) {
+      className = "token token--decorator"
+    } else if (match[3]) {
+      className = "token token--comment"
+    } else if (match[4]) {
+      className = "token token--number"
+    } else if (match[5]) {
+      if (pythonKeywords.has(token)) {
+        className = "token token--keyword"
+      } else if (pythonBuiltins.has(token)) {
+        className = "token token--builtin"
+      }
+    }
+
+    result += className
+      ? `<span class="${className}">${escapeHtml(token)}</span>`
+      : escapeHtml(token)
+
+    lastIndex = start + token.length
+  }
+
+  result += escapeHtml(source.slice(lastIndex))
+
+  if (source.endsWith("\n")) {
+    result += "\n"
+  }
+
+  return result
 }
 
 function materializeCompletion(template) {
@@ -321,12 +443,14 @@ export default function PythonStudio() {
   const runIdRef = useRef(0)
   const autoRunTimerRef = useRef(null)
   const editorRef = useRef(null)
+  const editorHighlightRef = useRef(null)
   const lineNumbersRef = useRef(null)
   const resultShellRef = useRef(null)
   const agentLogRef = useRef(null)
 
   const lineCount = code.split("\n").length
   const lineNumbers = Array.from({ length: lineCount }, (_, index) => index + 1).join("\n")
+  const highlightedCode = highlightPython(code)
   const activeCompletion = getActiveCompletion(code, caretPosition)
   const coderHint = getCoderHint({
     code,
@@ -498,6 +622,11 @@ export default function PythonStudio() {
     }
 
     lineNumbersRef.current.style.transform = `translateY(-${event.target.scrollTop}px)`
+
+    if (editorHighlightRef.current) {
+      editorHighlightRef.current.scrollTop = event.target.scrollTop
+      editorHighlightRef.current.scrollLeft = event.target.scrollLeft
+    }
   }
 
   function handleEditorSelect(event) {
@@ -705,24 +834,34 @@ export default function PythonStudio() {
                 <pre ref={lineNumbersRef}>{lineNumbers}</pre>
               </div>
 
-              <label className="sr-only" htmlFor="editor">
-                Python code editor
-              </label>
+              <div className="editor-stage">
+                <pre
+                  ref={editorHighlightRef}
+                  className="editor-highlight"
+                  aria-hidden="true"
+                >
+                  <code dangerouslySetInnerHTML={{ __html: highlightedCode }} />
+                </pre>
 
-              <textarea
-                id="editor"
-                ref={editorRef}
-                className="editor"
-                value={code}
-                onChange={handleEditorChange}
-                onSelect={handleEditorSelect}
-                onScroll={handleEditorScroll}
-                onKeyDown={handleEditorKeyDown}
-                spellCheck="false"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-              />
+                <label className="sr-only" htmlFor="editor">
+                  Python code editor
+                </label>
+
+                <textarea
+                  id="editor"
+                  ref={editorRef}
+                  className="editor"
+                  value={code}
+                  onChange={handleEditorChange}
+                  onSelect={handleEditorSelect}
+                  onScroll={handleEditorScroll}
+                  onKeyDown={handleEditorKeyDown}
+                  spellCheck="false"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                />
+              </div>
             </div>
 
             <div className="coder-hint">

@@ -292,6 +292,7 @@ textarea {
 }
 
 .editor-gutter pre,
+.editor-highlight,
 .editor,
 .result-output {
   margin: 0;
@@ -306,22 +307,73 @@ textarea {
   user-select: none;
 }
 
+.editor-stage {
+  position: relative;
+  min-height: 560px;
+}
+
+.editor-highlight,
 .editor {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  min-height: 560px;
+  min-height: 100%;
   padding: 18px 22px 18px 18px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  tab-size: 4;
+}
+
+.editor-highlight {
+  z-index: 1;
+  color: var(--text);
+  pointer-events: none;
+}
+
+.editor-highlight code {
+  display: block;
+  min-height: 100%;
+}
+
+.editor {
+  z-index: 2;
   border: 0;
   outline: none;
   resize: none;
   background: transparent;
-  color: var(--text);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
   caret-color: var(--accent);
-  tab-size: 4;
 }
 
 .editor::selection {
   background: rgba(147, 236, 205, 0.2);
+}
+
+.token--keyword {
+  color: #f3b56e;
+}
+
+.token--builtin {
+  color: #8ed8ff;
+}
+
+.token--string {
+  color: #9ee28c;
+}
+
+.token--comment {
+  color: #6f7a89;
+}
+
+.token--number {
+  color: #dca5ff;
+}
+
+.token--decorator {
+  color: #93eccd;
 }
 
 .result-shell {
@@ -701,6 +753,7 @@ textarea {
   }
 
   .editor,
+  .editor-highlight,
   .editor-gutter pre,
   .result-output,
   .agent-message p,
@@ -708,6 +761,7 @@ textarea {
     font-size: 0.86rem;
   }
 
+  .editor-stage,
   .editor,
   .result-shell,
   .editor-shell {
